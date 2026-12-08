@@ -7,6 +7,10 @@
 //! `NESTOR_PAIRING_URI` / `NESTOR_PAIRING_CODE`), else it says a device code on its speaker and logs
 //! it, to type in Nestor. The token is then kept in `~/.config/my-satellite/<id>.json`, and later
 //! runs reconnect with it.
+//!
+//! Its microphone goes to Nestor only once woken, and Nestor puts it back to sleep once it has
+//! answered. Here a person wakes it with Enter (`--enter-to-talk`: an empty line wakes it, another
+//! cuts it off); without a trigger, it listens only right after a question Nestor asks aloud.
 
 mod light;
 
@@ -16,7 +20,8 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use nestor_satellite::devices::{Microphone, Speaker};
 use nestor_satellite::{
-    Device, Enrollment, EnrollmentCode, IDENTIFY, Language, Manifest, PairingUri, Satellite, Software, TokenStore,
+    Device, Enrollment, EnrollmentCode, IDENTIFY, Language, Manifest, Observer, PairingUri, Satellite, Software,
+    TokenStore, Waking,
 };
 use tracing_subscriber::EnvFilter;
 
@@ -63,9 +68,12 @@ struct Run {
     /// The language it speaks to people: en or fr (default: from LANG, else en).
     #[arg(long, value_parser = parse_language)]
     language: Option<Language>,
-    /// No sound card: send silence and drop the core's voice (conformance runs, CI).
+    /// Wake it with Enter: an empty line on stdin wakes it, another cuts it off.
     #[arg(long)]
-    null_audio: bool,
+    enter_to_talk: bool,
+    /// No sound card: a steady tone for a microphone, the core's voice dropped (conformance runs, CI).
+    #[arg(long)]
+    test_audio: bool,
     /// Log more, down to each step of the link (`RUST_LOG` takes precedence).
     #[arg(short, long)]
     verbose: bool,
@@ -76,12 +84,24 @@ async fn main() -> ExitCode {
     let Command::Run(run) = Cli::parse().command;
     init_logging(run.verbose);
     let language = run.language.unwrap_or_else(Language::from_env);
-    match satellite(run, language) {
-        Ok(satellite) => match satellite.run_until(shutdown()).await {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => fail(&language.describe(&error)),
-        },
-        Err(error) => fail(&error),
+    let talking = run.enter_to_talk;
+    if !talking {
+        // TODO(hardware): a button or a wake word wakes your device: then drop this warning.
+        eprintln!(
+            "{NAME}: nothing wakes this device: its microphone goes to Nestor only right after a question \
+             Nestor asks aloud. Press Enter to talk with --enter-to-talk."
+        );
+    }
+    let satellite = match satellite(run, language) {
+        Ok(satellite) => satellite,
+        Err(error) => return fail(&error),
+    };
+    if talking {
+        enter_to_talk(satellite.observer(), language);
+    }
+    match satellite.run_until(shutdown()).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => fail(&language.describe(&error)),
     }
 }
 
@@ -107,14 +127,29 @@ fn satellite(run: Run, language: Language) -> Result<Satellite, String> {
     if let Some(enrollment) = enrollment {
         builder = builder.enrollment(enrollment);
     }
-    let built = if run.null_audio {
-        builder.null_audio().build() // silence is sent, the core's voice is decoded and dropped
+    let built = if run.test_audio {
+        builder.test_audio().build() // a steady tone for a microphone, the core's voice decoded and dropped
     } else {
         // TODO(hardware): the system's default microphone and speaker, through cpal. Pick others
-        // with Microphone::named / Speaker::named, or implement AudioSource / AudioSink.
+        // with Microphone::named / Speaker::named, or implement AudioSource / AudioSink. A wake word
+        // heard on the device: the SDK's `wake` feature and `.wake_word(…)`.
         builder.source(Microphone::new()).sink(Speaker::new()).build()
     };
     built.map_err(|error| language.describe(&error))
+}
+
+/// Each line on stdin wakes the satellite, or cuts it off when awake, until stdin ends.
+/// TODO(hardware): call `observer.wake()` from your button instead.
+fn enter_to_talk(observer: Observer, language: Language) {
+    std::thread::spawn(move || {
+        for _ in std::io::stdin().lines().map_while(Result::ok) {
+            let toggled = if observer.waking() == Waking::Awake { observer.cancel() } else { observer.wake() };
+            // Refused (no link, a call has the microphone), the satellite says why in its log.
+            if let Err(error) = toggled {
+                eprintln!("{NAME}: {}", language.describe(&error));
+            }
+        }
+    });
 }
 
 fn default_id() -> String {
@@ -184,7 +219,7 @@ mod tests {
             run(&[
                 "--room",
                 "salon",
-                "--null-audio",
+                "--test-audio",
                 "--pairing-uri",
                 "nestor+http://nestor.local:8471/?code=K7QF2M9X",
             ]),
@@ -195,7 +230,7 @@ mod tests {
 
     #[test]
     fn it_declares_the_light_under_its_model() {
-        let args = ["--core", "http://nestor.local:8471", "--room", "salon", "--id", "enceinte", "--null-audio"];
+        let args = ["--core", "http://nestor.local:8471", "--room", "salon", "--id", "enceinte", "--test-audio"];
         let satellite = satellite(run(&args), Language::En).unwrap();
         let manifest = satellite.manifest();
         assert_eq!(manifest.device().id(), "enceinte");
@@ -209,7 +244,7 @@ mod tests {
 
     #[test]
     fn without_the_servers_address_it_says_what_is_missing() {
-        let error = satellite(run(&["--room", "salon", "--null-audio"]), Language::En).err().unwrap();
+        let error = satellite(run(&["--room", "salon", "--test-audio"]), Language::En).err().unwrap();
         assert!(error.contains("--core"), "{error}");
     }
 
