@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/nestor-home/nestor-satellite-template-rust/compare/v0.2.2...v0.3.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* wake the microphone on Enter, nestor-satellite 0.8 ([#40](https://github.com/nestor-home/nestor-satellite-template-rust/issues/40))
+
+### Features
+
+* wake the microphone on Enter, nestor-satellite 0.8 ([#40](https://github.com/nestor-home/nestor-satellite-template-rust/issues/40)) ([9f5f40a](https://github.com/nestor-home/nestor-satellite-template-rust/commit/9f5f40af55de99c6ff3515849283adbc5da7e2db))
+
 ## [0.2.2](https://github.com/nestor-home/nestor-satellite-template-rust/compare/v0.2.1...v0.2.2) (2026-11-26)
 
 
