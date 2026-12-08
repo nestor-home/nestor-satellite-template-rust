@@ -7,7 +7,7 @@
 //! Calls come from the network task and must return at once: keep the state here and drive the
 //! hardware from a task or thread of your own.
 
-use nestor_satellite::{Behavior, Body};
+use nestor_satellite::{Behavior, Body, Waking};
 
 /// A status light.
 pub struct Light;
@@ -22,6 +22,11 @@ impl Body for Light {
         // TODO(hardware): blink for a few seconds, so a person tells this device apart from others.
         // It is called while the device waits to be paired, and on `intent.identify` once paired.
         println!("light: blink");
+    }
+
+    fn waking(&self, state: Waking) {
+        // TODO(hardware): show that the microphone goes to Nestor while awake.
+        println!("light: {}", state.as_str());
     }
 
     fn connected(&self, up: bool) {

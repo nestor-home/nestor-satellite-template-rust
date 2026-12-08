@@ -3,7 +3,9 @@
 A working [Nestor](https://nestorhome.dev) satellite to start your own device from: a microphone,
 a speaker and a status light, on the [`nestor-satellite`](https://crates.io/crates/nestor-satellite)
 crate. It pairs with a Nestor server, holds one WebSocket link to it, streams audio both ways over
-WebRTC, prints the assistant's words, shows its attitude and blinks when a person looks for it. Its CI runs the server's conformance suite on every change.
+WebRTC, prints the assistant's words, shows its attitude and blinks when a person looks for it. Its
+microphone goes to Nestor only once a person wakes it, and Nestor puts it back to sleep once it has
+answered. Its CI runs the server's conformance suite on every change.
 
 The light is printed: replace it with your hardware, and keep the rest.
 
@@ -61,7 +63,12 @@ cargo run -- run --core http://nestor.local:8471 --room salon
 
 Run like this without a pairing URI, an unpaired device says a 6-digit code on its speaker and logs
 it: type it in the admin, or `nestor satellites approve <code>` on the server.
-`NESTOR_PAIRING_URI` works instead of `--pairing-uri`; `--null-audio` runs without a sound card;
+
+To talk, wake it: with `--enter-to-talk`, pressing Enter wakes it and pressing it again cuts it off.
+Without a trigger, it warns at start and listens only right after a question Nestor asks aloud.
+
+`NESTOR_PAIRING_URI` works instead of `--pairing-uri`; `--test-audio` runs without a sound card (a
+steady tone for a microphone);
 `cargo run -- run --help` lists the rest. On the device itself, `cargo install --path .` installs
 the `my-satellite` command.
 
@@ -69,8 +76,9 @@ the `my-satellite` command.
 
 Look for `TODO(hardware)`:
 
-- `src/light.rs`: the body. `behavior` (idle, listening, thinking, speaking), `identify` and `show`
-  (the assistant's words) print; drive your LEDs, screen or motors there. Calls must return at
+- `src/light.rs`: the body. `behavior` (idle, listening, thinking, speaking), `waking` (asleep or
+  awake: whether the microphone goes to Nestor), `identify` and `show` (the assistant's words)
+  print; drive your LEDs, screen or motors there. Calls must return at
   once: keep the state and animate from a task of your own.
 - `src/main.rs`, `satellite()`: the default microphone and speaker. Pick others with
   `Microphone::named` and `Speaker::named`, or implement `AudioSource` / `AudioSink`.
@@ -79,13 +87,16 @@ Look for `TODO(hardware)`:
   sensors have; audio and text follow from what the builder is given: `source` (`audio.capture`),
   `sink` (`audio.playback`), `text_display` (`text.display`) and `text_input` (`text.input`, then
   `satellite.observer().input_text(…)`). Without a screen, drop `text_display`.
+- `src/main.rs`, `enter_to_talk()`: what wakes the device. Call `satellite.observer().wake()` from
+  a button or a touch (`cancel()` cuts it off), or hear a wake word on the device with the SDK's
+  `wake` feature and `.wake_word(…)`; a voice activity detector (`.vad(…)`) then reports when people
+  speak (`audio.speech_activity`). Once something wakes it, drop the warning in `main()`.
 
 | Capability                                     | Body method or SDK call                                   |
 | ---------------------------------------------- | --------------------------------------------------------- |
 | `IDENTIFY` (`device.identify`)                 | `identify()`                                              |
 | `EXPRESSION` (`expression.emotion`)            | `expression(expression, intensity)`                       |
 | `HEAD_MOTION` (`motion.head`)                  | `beat()`                                                  |
-| `SPEECH_ACTIVITY` (`audio.speech_activity`)    | `satellite.observer().speech_activity(active)`            |
 | `PERSON_DETECTION` (`vision.person_detection`) | `satellite.observer().person_detected(count, confidence)` |
 
 A screen shows the device code with `.display(…)`; a keypad takes enrollment codes with
@@ -103,8 +114,8 @@ cargo test
 `cargo test` includes the server's
 [conformance suite](https://nestorhome.dev/docs/satellites/conformance/), run through uvx
 ([uv](https://docs.astral.sh/uv/) must be installed, else the test is skipped) at the version in
-`.nestor-version`: it launches `my-satellite run --null-audio` once per scenario and checks
-pairing, refused codes, identify, acks, text, audio and reconnection. CI runs both on every pull request.
+`.nestor-version`: it launches `my-satellite run --test-audio` once per scenario and checks
+pairing, refused codes, identify, acks, text, audio, sleeping and waking, and reconnection. CI runs both on every pull request.
 
 Before each push, a hook checks the format of the pushed files and runs clippy (`lefthook.yml`).
 Install [lefthook](https://lefthook.dev) (`brew install lefthook` or `npm i -g lefthook`), then run
