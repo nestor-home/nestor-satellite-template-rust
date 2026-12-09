@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/nestor-home/nestor-satellite-template-rust/compare/v0.3.0...v0.3.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** update rust crate nestor-satellite to 0.9 ([#42](https://github.com/nestor-home/nestor-satellite-template-rust/issues/42)) ([1eb7edf](https://github.com/nestor-home/nestor-satellite-template-rust/commit/1eb7edf671e9c53f42adf46ec1430de655e14a5b))
+
 ## [0.3.0](https://github.com/nestor-home/nestor-satellite-template-rust/compare/v0.2.2...v0.3.0) (2026-12-08)
 
 
