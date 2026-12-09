@@ -1452,9 +1452,9 @@ dependencies = [
 
 [[package]]
 name = "nestor-satellite"
-version = "0.8.0"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eb544d73e5249ae95ecd8610a9ba473027647988df87f3b4f933a917e4eb75d0"
+checksum = "2c8c7ec94cc893765f157ccebcaa2b07b754f18bb434f5ad29fd54404855d566"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
