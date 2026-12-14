@@ -19,7 +19,7 @@ cd my-satellite
 cargo build
 ```
 
-It needs Rust 1.91 or later, a C compiler and `cmake` (libopus is built from source). On Linux,
+It needs Rust 1.95 or later, a C compiler and `cmake` (libopus is built from source). On Linux,
 the microphone and the speaker also need ALSA: `sudo apt install libasound2-dev pkg-config`.
 
 ## Rename it
