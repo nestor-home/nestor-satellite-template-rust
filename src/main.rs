@@ -21,7 +21,7 @@ use clap::{Parser, Subcommand};
 use nestor_satellite::devices::{Microphone, Speaker};
 use nestor_satellite::{
     Device, Enrollment, EnrollmentCode, IDENTIFY, Language, Manifest, Observer, PairingUri, Satellite, Software,
-    TokenStore, Waking,
+    TokenStore, Use,
 };
 use tracing_subscriber::EnvFilter;
 
@@ -143,7 +143,7 @@ fn satellite(run: Run, language: Language) -> Result<Satellite, String> {
 fn enter_to_talk(observer: Observer, language: Language) {
     std::thread::spawn(move || {
         for _ in std::io::stdin().lines().map_while(Result::ok) {
-            let toggled = if observer.waking() == Waking::Awake { observer.cancel() } else { observer.wake() };
+            let toggled = if observer.engaged().contains(&Use::Voice) { observer.cancel() } else { observer.wake() };
             // Refused (no link, a call has the microphone), the satellite says why in its log.
             if let Err(error) = toggled {
                 eprintln!("{NAME}: {}", language.describe(&error));

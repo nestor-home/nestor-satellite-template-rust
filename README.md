@@ -76,9 +76,10 @@ the `my-satellite` command.
 
 Look for `TODO(hardware)`:
 
-- `src/light.rs`: the body. `behavior` (idle, listening, thinking, speaking), `waking` (asleep or
-  awake: whether the microphone goes to Nestor), `identify` and `show` (the assistant's words)
-  print; drive your LEDs, screen or motors there. Calls must return at
+- `src/light.rs`: the body. `behavior` (idle, listening, thinking, speaking), `engaged` (what
+  occupies the device: awake, so the microphone goes to Nestor, a call, a tool), `acknowledge` (a
+  quick action succeeded), `identify` and `show` (the assistant's words) print; drive your LEDs,
+  screen or motors there. Calls must return at
   once: keep the state and animate from a task of your own.
 - `src/main.rs`, `satellite()`: the default microphone and speaker. Pick others with
   `Microphone::named` and `Speaker::named`, or implement `AudioSource` / `AudioSink`.
